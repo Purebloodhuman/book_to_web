@@ -4,6 +4,8 @@ import { gradeSchema, type Grade } from '@/lib/ingest/schema';
 
 export interface GradeInput {
   bookTitle: string;
+  /** The book's language, so feedback comes back in it rather than English. */
+  language: string | null;
   chapterTitle: string;
   instructions: string;
   preamble: string | null;
@@ -69,6 +71,7 @@ export async function gradeAnswer(input: GradeInput): Promise<GradeResult> {
     system: GRADE_SYSTEM,
     prompt: gradePrompt({
       bookTitle: input.bookTitle,
+      language: input.language,
       chapterTitle: input.chapterTitle,
       instructions: input.instructions,
       preamble: input.preamble,

@@ -306,6 +306,7 @@ async function stepChapters(
           keys.get(item.chapter.label ?? '') ?? null,
           undefined,
           job.model ?? undefined,
+          outline.language,
         );
         await writeChapter(db, chapterId, content);
         imported.push({
@@ -437,6 +438,7 @@ async function stepRetry(
           keys.get(chapter.label ?? '') ?? null,
           undefined,
           job.model ?? undefined,
+          outline.language,
         );
         await writeChapter(db, row.id, content);
         imported.push({ id: row.id, label: chapter.label, title: content.title });

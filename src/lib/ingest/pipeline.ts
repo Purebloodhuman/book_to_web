@@ -201,7 +201,7 @@ export function sliceAnswerKey(
 
   const patterns = [
     (l: string) => new RegExp(`^\\s*(?:unit|chapter|lesson|test|part)\\s*${esc(l)}\\b`, 'i'),
-    (l: string) => new RegExp(`^\\s*${esc(l)}\\s*[.·]\\s*\\d`, 'i'),
+    (l: string) => new RegExp(`^\\s*${esc(l)}\\s*[.·]\\s*\\p{Nd}`, 'iu'),
     (l: string) => new RegExp(`^\\s*${esc(l)}\\s*$`),
   ];
 
@@ -257,6 +257,7 @@ export async function structureChapter(
   keySlice: string | null,
   onRetry?: RetryReporter,
   model?: string,
+  language?: string | null,
 ): Promise<ChapterContent> {
   const pageText = book.pages
     .filter((p) => p.index >= chapter.pageStart - 1 && p.index <= chapter.pageEnd - 1)
@@ -273,6 +274,7 @@ export async function structureChapter(
     system: CHAPTER_SYSTEM,
     prompt: chapterPrompt({
       bookTitle,
+      language: language ?? null,
       chapterLabel: chapter.label,
       chapterTitle: chapter.title,
       pageText,

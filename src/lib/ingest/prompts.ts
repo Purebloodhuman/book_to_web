@@ -81,6 +81,8 @@ vocabulary, and never invent answers that the source does not give you.`;
 
 export interface ChapterPromptInput {
   bookTitle: string;
+  /** The book's own language, so generated text matches it. */
+  language: string | null;
   chapterLabel: string | null;
   chapterTitle: string;
   /** Layout-preserving text of the chapter's pages. */
@@ -94,6 +96,7 @@ export function chapterPrompt(input: ChapterPromptInput): string {
 
   return `Book: ${input.bookTitle}
 ${label}: ${input.chapterTitle}
+${input.language ? `Language: ${input.language}` : ''}
 
 The text below was extracted from the PDF with layout preserved:
 - \`^{7}\` is a superscript footnote marker as printed on the page.
@@ -173,6 +176,15 @@ For each question:
 - "explanation": one sentence on why the answer is right, when you can give one
   from the chapter's own content. Otherwise null.
 
+LANGUAGE
+Everything you transcribe — section bodies, exercise instructions, questions,
+the book's own glosses — stays exactly as the book prints it, in the book's
+language. Where you write something yourself rather than copying it, namely
+"summary" and each question's "explanation", write it in the book's language
+too${input.language ? ` (${input.language})` : ''}, not in English. A book
+teaching one language through another keeps whichever language the page uses
+for that piece of text.
+
 In the JSON, "title" is this chapter's own heading — the one given at the top
 of this message — not the book's title.
 
@@ -203,6 +215,8 @@ the source material does not support.`;
 
 export interface GradePromptInput {
   bookTitle: string;
+  /** The book's language: the learner is working in it, so feedback matches. */
+  language: string | null;
   chapterTitle: string;
   instructions: string;
   preamble: string | null;
@@ -221,6 +235,7 @@ export function gradePrompt(input: GradePromptInput): string {
 
   return `Book: ${input.bookTitle}
 Chapter: ${input.chapterTitle}
+${input.language ? `Language: ${input.language}` : ''}
 
 EXERCISE INSTRUCTIONS
 ${input.instructions}
@@ -259,6 +274,13 @@ ${
   it right. If not, name the specific problem and nudge toward the fix without
   simply restating the answer.
 - "corrected" is the answer they should have given${key ? ' (use the key wording)' : ''}, or null when they were correct.
+${
+  input.language
+    ? `- Write "feedback" in ${input.language}, the language this book is written
+  in and the one the learner is working in. Keep "corrected" in the language
+  the answer itself should be in.`
+    : '- Write "feedback" in the language the question is written in.'
+}
 
 Reply with JSON exactly in this shape:
 { "verdict": "correct" | "partial" | "incorrect",

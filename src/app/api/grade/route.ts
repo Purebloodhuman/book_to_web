@@ -37,7 +37,7 @@ export const POST = jsonRoute(async (request: Request) => {
       `id, prompt, choices, answer_key,
        exercises!inner (
          instructions, preamble,
-         chapters!inner ( id, title, books!inner ( title ) )
+         chapters!inner ( id, title, books!inner ( title, language ) )
        )`,
     )
     .eq('id', parsed.data.questionId)
@@ -53,7 +53,7 @@ export const POST = jsonRoute(async (request: Request) => {
   const exercise = question.exercises as unknown as {
     instructions: string;
     preamble: string | null;
-    chapters: { id: string; title: string; books: { title: string } };
+    chapters: { id: string; title: string; books: { title: string; language: string | null } };
   };
   const chapter = exercise.chapters;
 
@@ -80,6 +80,7 @@ export const POST = jsonRoute(async (request: Request) => {
     grade = await withCredentials(credentials, () =>
       gradeAnswer({
       bookTitle: chapter.books.title,
+      language: chapter.books.language,
       chapterTitle: chapter.title,
       instructions: exercise.instructions,
       preamble: exercise.preamble,

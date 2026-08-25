@@ -168,7 +168,9 @@ function layoutPage(glyphs: Glyph[]): string {
       g.size > 0 &&
       g.size < bodySize * SUPERSCRIPT_RATIO &&
       trimmed !== '' &&
-      /^[\d,]+$/.test(trimmed);
+      // \p{Nd} rather than \d: a book set in Arabic-Indic (٣) or Devanagari
+      // (३) numerals marks its glosses with those, and \d would miss them all.
+      /^[\p{Nd},]+$/u.test(trimmed);
     if (isMarker) {
       markers.push({ ...g, sup: true });
     } else {
