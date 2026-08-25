@@ -51,7 +51,7 @@ export default async function ChapterPage({
           )}
         </header>
 
-        <ChapterReader sections={sections} canEdit={isOwner} />
+        <ChapterReader sections={sections} isOwner={isOwner} />
 
         <div className="mt-14 border-t border-rule pt-6">
           <Link

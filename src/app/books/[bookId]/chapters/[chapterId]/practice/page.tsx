@@ -52,7 +52,7 @@ export default async function PracticePage({
           </p>
         </header>
 
-        <ExerciseRunner exercises={exercises} attempts={attempts} canEdit={isOwner} />
+        <ExerciseRunner exercises={exercises} attempts={attempts} isOwner={isOwner} />
 
         {next && (
           <div className="mt-12 border-t border-rule pt-6">

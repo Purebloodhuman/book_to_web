@@ -148,26 +148,45 @@ export function EditableField({
 /**
  * The list of answers a question accepts.
  *
+ * The key is fetched only when the owner asks to edit it, never shipped with
+ * the page: the owner is usually also the learner, and an answer sitting above
+ * the answer box is one nobody has to work for.
+ *
  * Held as a list rather than free text because grading treats the first entry
  * as canonical and the rest as equally acceptable, so the boundaries between
- * them carry meaning that a comma-separated string would lose.
+ * them carry meaning a comma-separated string would lose.
  */
 export function AnswerKeyEditor({
   questionId,
-  value,
   canEdit,
 }: {
   questionId: string;
-  value: string[];
   canEdit: boolean;
 }) {
-  const [keys, setKeys] = useState<string[]>(value);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value.join('\n'));
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!canEdit) return null;
+
+  const open = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/content/answer-key?questionId=${questionId}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Could not read the answer key');
+      setDraft((data.answerKey ?? []).join('\n'));
+      setEditing(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read the answer key');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -179,8 +198,8 @@ export function AnswerKeyEditor({
 
     try {
       await patchContent('question', questionId, { answer_key: next });
-      setKeys(next);
       setEditing(false);
+      setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save');
     } finally {
@@ -191,30 +210,31 @@ export function AnswerKeyEditor({
   if (!editing) {
     return (
       <p className="mt-1.5 text-xs text-faint">
-        <span className="font-medium">Answer key: </span>
-        {keys.length > 0 ? keys.join(' · ') : <em>none</em>}
         <button
           type="button"
-          onClick={() => {
-            setDraft(keys.join('\n'));
-            setEditing(true);
-          }}
-          className="ml-1.5 underline underline-offset-2 hover:text-ink"
+          onClick={() => void open()}
+          disabled={loading}
+          className="underline underline-offset-2 hover:text-ink disabled:opacity-50"
         >
-          edit
+          {loading ? 'Opening…' : 'Edit answer key'}
         </button>
+        {saved && <span className="ml-2 text-ok">saved</span>}
+        {error && <span className="ml-2 text-bad">{error}</span>}
       </p>
     );
   }
 
   return (
-    <div className="mt-2">
+    <div className="mt-2 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
+      <p className="mb-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
+        Answer key
+      </p>
       <textarea
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={Math.min(draft.split('\n').length + 1, 8)}
-        className="w-full rounded-lg border border-accent bg-paper px-2 py-1.5 font-serif text-sm text-ink focus:outline-none"
+        className="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 font-serif text-sm text-ink focus:border-accent focus:outline-none"
       />
       <p className="mt-1 text-xs text-faint">
         One accepted answer per line. The first is the model answer shown to the
@@ -239,5 +259,33 @@ export function AnswerKeyEditor({
         {error && <span className="text-xs text-bad">{error}</span>}
       </div>
     </div>
+  );
+}
+
+/**
+ * Turns correcting on and off.
+ *
+ * Off by default, because the same person both studies a book and fixes it, and
+ * edit affordances scattered through the text are noise while reading.
+ */
+export function EditToggle({
+  editing,
+  onChange,
+}: {
+  editing: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!editing)}
+      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+        editing
+          ? 'border-accent bg-accent-soft text-accent'
+          : 'border-rule text-muted hover:border-rule-strong hover:text-ink'
+      }`}
+    >
+      {editing ? 'Done correcting' : 'Correct mistakes'}
+    </button>
   );
 }

@@ -63,13 +63,8 @@ export interface QuestionRow {
   label: string | null;
   prompt: string;
   choices: string[] | null;
-  /** Whether the book prints an answer. */
+  /** Whether the book prints an answer — never the answer itself. */
   hasKey: boolean;
-  /**
-   * The accepted answers — present only for the book's owner, who can edit and
-   * export them anyway. A learner's copy of this object never carries them.
-   */
-  answerKey?: string[];
 }
 
 export interface ExerciseRow {
@@ -220,9 +215,10 @@ export async function getChapter(chapterId: string) {
 /**
  * Exercises for a chapter, plus the learner's latest attempt at each question.
  *
- * Answer keys reach the browser only for the book's owner, so they can correct
- * them; for everyone else the answers stay on the server and the only route to
- * them is submitting an attempt.
+ * `answer_key` is never sent to the browser — not even to the book's owner, who
+ * is also the person doing the exercises. An answer visible above the answer box
+ * is an answer nobody has to think about. Owners fetch a single key on demand
+ * when they explicitly set out to correct it.
  */
 export async function getChapterExercises(chapterId: string) {
   const supabase = await createClient();
@@ -269,7 +265,6 @@ export async function getChapterExercises(chapterId: string) {
         prompt: q.prompt,
         choices: q.choices,
         hasKey: (q.answer_key ?? []).length > 0,
-        ...(isOwner ? { answerKey: q.answer_key ?? [] } : {}),
       })),
   }));
 

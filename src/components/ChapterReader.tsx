@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { SectionBody } from './SectionBody';
-import { EditableField } from './Editable';
+import { EditableField, EditToggle } from './Editable';
 import type { SectionRow, VocabRow } from '@/lib/data';
 
 /**
@@ -12,11 +12,12 @@ import type { SectionRow, VocabRow } from '@/lib/data';
  */
 export function ChapterReader({
   sections,
-  canEdit = false,
+  isOwner = false,
 }: {
   sections: SectionRow[];
-  canEdit?: boolean;
+  isOwner?: boolean;
 }) {
+  const [canEdit, setCanEdit] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const listRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
@@ -42,6 +43,12 @@ export function ChapterReader({
 
   return (
     <div className="space-y-12">
+      {isOwner && (
+        <div className="flex justify-end">
+          <EditToggle editing={canEdit} onChange={setCanEdit} />
+        </div>
+      )}
+
       {sections.map((section) => (
         <section key={section.id} className="scroll-mt-24" id={`section-${section.label ?? section.idx}`}>
           <header className="mb-4 flex items-baseline gap-3 border-b border-rule pb-2">

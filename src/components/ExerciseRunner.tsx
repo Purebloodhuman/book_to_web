@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { AnswerKeyEditor, EditableField } from './Editable';
+import { AnswerKeyEditor, EditableField, EditToggle } from './Editable';
 import { InlineText } from './InlineText';
 import type { AttemptRow, ExerciseRow, QuestionRow } from '@/lib/data';
 
@@ -25,12 +25,14 @@ const KIND_LABEL: Record<string, string> = {
 export function ExerciseRunner({
   exercises,
   attempts,
-  canEdit = false,
+  isOwner = false,
 }: {
   exercises: ExerciseRow[];
   attempts: Record<string, AttemptRow>;
-  canEdit?: boolean;
+  isOwner?: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
+
   if (exercises.length === 0) {
     return (
       <p className="rounded-lg border border-rule bg-surface p-6 text-muted">
@@ -41,12 +43,23 @@ export function ExerciseRunner({
 
   return (
     <div className="space-y-10">
+      {isOwner && (
+        <div className="flex items-center justify-end gap-3">
+          {editing && (
+            <span className="text-xs text-muted">
+              Answer keys open one at a time, so practice stays honest.
+            </span>
+          )}
+          <EditToggle editing={editing} onChange={setEditing} />
+        </div>
+      )}
+
       {exercises.map((exercise) => (
         <ExerciseCard
           key={exercise.id}
           exercise={exercise}
           attempts={attempts}
-          canEdit={canEdit}
+          canEdit={editing}
         />
       ))}
     </div>
@@ -178,13 +191,7 @@ function QuestionItem({
             />
           </p>
 
-          {canEdit && (
-            <AnswerKeyEditor
-              questionId={question.id}
-              value={question.answerKey ?? []}
-              canEdit={canEdit}
-            />
-          )}
+          {canEdit && <AnswerKeyEditor questionId={question.id} canEdit={canEdit} />}
 
           {question.choices ? (
             <div className="mt-3 flex flex-wrap gap-2">
