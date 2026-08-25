@@ -63,8 +63,13 @@ export interface QuestionRow {
   label: string | null;
   prompt: string;
   choices: string[] | null;
-  /** Whether the book prints an answer — never the answer itself. */
+  /** Whether the book prints an answer. */
   hasKey: boolean;
+  /**
+   * The accepted answers — present only for the book's owner, who can edit and
+   * export them anyway. A learner's copy of this object never carries them.
+   */
+  answerKey?: string[];
 }
 
 export interface ExerciseRow {
@@ -162,11 +167,15 @@ export async function getChapter(chapterId: string) {
 
   const { data: chapter, error } = await supabase
     .from('chapters')
-    .select('id, book_id, idx, label, title, summary')
+    .select('id, book_id, idx, label, title, summary, books!inner ( owner_id )')
     .eq('id', chapterId)
     .maybeSingle();
   if (error) throw error;
   if (!chapter) return null;
+
+  const { data: viewer } = await supabase.auth.getUser();
+  const ownerId = (chapter.books as unknown as { owner_id: string } | undefined)?.owner_id;
+  const isOwner = Boolean(viewer.user && ownerId === viewer.user.id);
 
   const [{ data: sections }, { data: vocab }, { data: siblings }] = await Promise.all([
     supabase
@@ -198,6 +207,7 @@ export async function getChapter(chapterId: string) {
 
   return {
     chapter,
+    isOwner,
     sections: (sections ?? []).map((s) => ({
       ...s,
       vocab: bySection.get(s.id) ?? [],
@@ -210,12 +220,22 @@ export async function getChapter(chapterId: string) {
 /**
  * Exercises for a chapter, plus the learner's latest attempt at each question.
  *
- * `answer_key` is deliberately not selected: the browser never receives the
- * answers, so the only route to them is submitting an attempt.
+ * Answer keys reach the browser only for the book's owner, so they can correct
+ * them; for everyone else the answers stay on the server and the only route to
+ * them is submitting an attempt.
  */
 export async function getChapterExercises(chapterId: string) {
   const supabase = await createClient();
   const { data: user } = await supabase.auth.getUser();
+
+  const { data: ownerRow } = await supabase
+    .from('chapters')
+    .select('books!inner ( owner_id )')
+    .eq('id', chapterId)
+    .maybeSingle();
+
+  const ownerId = (ownerRow?.books as unknown as { owner_id: string } | undefined)?.owner_id;
+  const isOwner = Boolean(user.user && ownerId === user.user.id);
 
   const { data: exercises, error } = await supabase
     .from('exercises')
@@ -249,6 +269,7 @@ export async function getChapterExercises(chapterId: string) {
         prompt: q.prompt,
         choices: q.choices,
         hasKey: (q.answer_key ?? []).length > 0,
+        ...(isOwner ? { answerKey: q.answer_key ?? [] } : {}),
       })),
   }));
 
@@ -267,7 +288,7 @@ export async function getChapterExercises(chapterId: string) {
   const latest = new Map<string, AttemptRow>();
   for (const a of attempts) if (!latest.has(a.question_id)) latest.set(a.question_id, a);
 
-  return { exercises: shaped, attempts: Object.fromEntries(latest) };
+  return { exercises: shaped, attempts: Object.fromEntries(latest), isOwner };
 }
 
 export async function getProgress(bookId: string) {

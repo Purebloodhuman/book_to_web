@@ -12,6 +12,7 @@ export type Inline =
   | { type: 'text'; value: string }
   | { type: 'strong'; children: Inline[] }
   | { type: 'em'; children: Inline[] }
+  | { type: 'underline'; children: Inline[] }
   | { type: 'code'; value: string }
   | { type: 'gloss'; marker: string };
 
@@ -131,9 +132,17 @@ function splitRow(line: string): string[] {
     .map((c) => c.trim());
 }
 
-/** Ordered so the first match wins at each position. */
+/**
+ * Ordered so the first match wins at each position.
+ *
+ * A small set of HTML tags is recognised alongside the Markdown, because
+ * exercises routinely say "replace the underlined words" and the model marks
+ * them the way the page does — with `<u>`. Matches become elements we build
+ * ourselves, so no HTML is ever interpreted: anything not on this list stays
+ * literal text rather than becoming markup.
+ */
 const INLINE_PATTERN =
-  /(\{\{v:[^}]+\}\})|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)|(`[^`]+`)/;
+  /(<u>[\s\S]*?<\/u>)|(<(?:strong|b)>[\s\S]*?<\/(?:strong|b)>)|(<(?:em|i)>[\s\S]*?<\/(?:em|i)>)|(\{\{v:[^}]+\}\})|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)|(`[^`]+`)/;
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
@@ -151,7 +160,14 @@ export function parseInline(text: string): Inline[] {
     }
 
     const token = match[0];
-    if (token.startsWith('{{v:')) {
+    const tag = /^<(u|strong|b|em|i)>([\s\S]*)<\/\1>$/.exec(token);
+
+    if (tag) {
+      const [, name, inner] = tag;
+      const type =
+        name === 'u' ? 'underline' : name === 'strong' || name === 'b' ? 'strong' : 'em';
+      out.push({ type, children: parseInline(inner) });
+    } else if (token.startsWith('{{v:')) {
       out.push({ type: 'gloss', marker: token.slice(4, -2).trim() });
     } else if (token.startsWith('**') || token.startsWith('__')) {
       out.push({ type: 'strong', children: parseInline(token.slice(2, -2)) });

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { AnswerKeyEditor, EditableField } from './Editable';
+import { InlineText } from './InlineText';
 import type { AttemptRow, ExerciseRow, QuestionRow } from '@/lib/data';
 
 interface Feedback {
@@ -23,9 +25,11 @@ const KIND_LABEL: Record<string, string> = {
 export function ExerciseRunner({
   exercises,
   attempts,
+  canEdit = false,
 }: {
   exercises: ExerciseRow[];
   attempts: Record<string, AttemptRow>;
+  canEdit?: boolean;
 }) {
   if (exercises.length === 0) {
     return (
@@ -38,7 +42,12 @@ export function ExerciseRunner({
   return (
     <div className="space-y-10">
       {exercises.map((exercise) => (
-        <ExerciseCard key={exercise.id} exercise={exercise} attempts={attempts} />
+        <ExerciseCard
+          key={exercise.id}
+          exercise={exercise}
+          attempts={attempts}
+          canEdit={canEdit}
+        />
       ))}
     </div>
   );
@@ -47,9 +56,11 @@ export function ExerciseRunner({
 function ExerciseCard({
   exercise,
   attempts,
+  canEdit,
 }: {
   exercise: ExerciseRow;
   attempts: Record<string, AttemptRow>;
+  canEdit: boolean;
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-rule bg-surface">
@@ -62,13 +73,24 @@ function ExerciseCard({
             {KIND_LABEL[exercise.kind] ?? 'Practice'}
           </span>
         </div>
-        <p className="text-[0.95rem] leading-relaxed text-ink">{exercise.instructions}</p>
+        <p className="text-[0.95rem] leading-relaxed text-ink">
+          <EditableField
+            type="exercise"
+            id={exercise.id}
+            field="instructions"
+            value={exercise.instructions}
+            multiline
+            canEdit={canEdit}
+            label="these instructions"
+            display={<InlineText text={exercise.instructions} />}
+          />
+        </p>
       </header>
 
       {exercise.preamble && (
         <div className="border-b border-rule bg-paper px-5 py-4">
           <pre className="font-serif text-[0.9rem] leading-relaxed whitespace-pre-wrap text-muted">
-            {exercise.preamble}
+            <InlineText text={exercise.preamble} />
           </pre>
         </div>
       )}
@@ -80,6 +102,7 @@ function ExerciseCard({
             question={question}
             number={question.label ?? String(i + 1)}
             previous={attempts[question.id]}
+            canEdit={canEdit}
           />
         ))}
       </ol>
@@ -91,10 +114,12 @@ function QuestionItem({
   question,
   number,
   previous,
+  canEdit,
 }: {
   question: QuestionRow;
   number: string;
   previous?: AttemptRow;
+  canEdit: boolean;
 }) {
   const [answer, setAnswer] = useState(previous?.answer ?? '');
   const [feedback, setFeedback] = useState<Feedback | null>(
@@ -141,8 +166,25 @@ function QuestionItem({
 
         <div className="min-w-0 flex-1">
           <p className="font-serif text-[0.98rem] leading-relaxed text-ink">
-            {question.prompt}
+            <EditableField
+              type="question"
+              id={question.id}
+              field="prompt"
+              value={question.prompt}
+              multiline
+              canEdit={canEdit}
+              label="this question"
+              display={<InlineText text={question.prompt} />}
+            />
           </p>
+
+          {canEdit && (
+            <AnswerKeyEditor
+              questionId={question.id}
+              value={question.answerKey ?? []}
+              canEdit={canEdit}
+            />
+          )}
 
           {question.choices ? (
             <div className="mt-3 flex flex-wrap gap-2">

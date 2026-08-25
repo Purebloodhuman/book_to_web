@@ -545,6 +545,141 @@ async function loadExtractedBook(db: Db, bookId: string): Promise<ExtractedBook>
   };
 }
 
+/**
+ * Convert one chapter again, keeping the learner's answers.
+ *
+ * Used when a chapter came out wrong: the model dropped a vocabulary item,
+ * garbled a question, rushed a page. Re-running is only worth it for a model
+ * error — if the PDF text itself was mangled, the same bad input produces the
+ * same bad output, and the fix is to edit the content instead.
+ *
+ * Rewriting a chapter deletes its exercises, and `attempts` cascades from
+ * `questions`, so a naive re-run would silently erase the learner's history.
+ * Attempts are therefore snapshotted first and re-attached afterwards by
+ * position — exercise index and question index are stable across runs even
+ * when the wording changes.
+ */
+export async function reconvertChapter(
+  bookId: string,
+  chapterId: string,
+  model?: string,
+): Promise<{ title: string; sections: number; questions: number; attemptsKept: number }> {
+  const db = createAdminClient();
+
+  const { data: chapterRow } = await db
+    .from('chapters')
+    .select('id, idx, label, title, page_start, page_end')
+    .eq('id', chapterId)
+    .eq('book_id', bookId)
+    .maybeSingle();
+
+  if (!chapterRow) throw new Error('That chapter is not part of this book.');
+
+  const { data: job } = await db
+    .from('ingest_jobs')
+    .select('outline, model')
+    .eq('book_id', bookId)
+    .maybeSingle();
+
+  if (!job?.outline) {
+    throw new Error(
+      'This book has no chapter map, so it cannot be converted again. Books ' +
+        'restored from a backup carry no PDF — edit the text directly instead.',
+    );
+  }
+
+  const outline = bookOutlineSchema.parse(job.outline);
+  const entry = outline.chapters[chapterRow.idx] ?? {
+    label: chapterRow.label,
+    title: chapterRow.title,
+    part: null,
+    pageStart: chapterRow.page_start ?? 1,
+    pageEnd: chapterRow.page_end ?? 1,
+  };
+
+  const book = await loadExtractedBook(db, bookId);
+  const keys = sliceAnswerKey(answerKeyText(book, outline), outline.chapters.map((c) => c.label));
+
+  const content = await structureChapter(
+    book,
+    outline.title,
+    entry,
+    keys.get(entry.label ?? '') ?? null,
+    undefined,
+    model ?? job.model ?? undefined,
+    outline.language,
+  );
+
+  const saved = await snapshotAttempts(db, chapterId);
+  await writeChapter(db, chapterId, content);
+  const attemptsKept = await restoreAttempts(db, chapterId, saved);
+
+  return {
+    title: content.title,
+    sections: content.sections.length,
+    questions: content.exercises.reduce((sum, e) => sum + e.questions.length, 0),
+    attemptsKept,
+  };
+}
+
+interface SavedAttempt {
+  exerciseIdx: number;
+  questionIdx: number;
+  row: Record<string, unknown>;
+}
+
+/** Record every attempt in a chapter against its question's position. */
+async function snapshotAttempts(db: Db, chapterId: string): Promise<SavedAttempt[]> {
+  const { data } = await db
+    .from('attempts')
+    .select(
+      'user_id, answer, verdict, score, feedback, corrected, graded_by, created_at, ' +
+        'questions!inner ( idx, exercises!inner ( idx, chapter_id ) )',
+    )
+    .eq('chapter_id', chapterId);
+
+  return (data ?? []).map((row) => {
+    const a = row as unknown as Record<string, unknown> & {
+      questions: { idx: number; exercises: { idx: number } };
+    };
+    const { questions, ...rest } = a;
+    return { exerciseIdx: questions.exercises.idx, questionIdx: questions.idx, row: rest };
+  });
+}
+
+/** Re-attach snapshotted attempts to the rewritten questions. */
+async function restoreAttempts(
+  db: Db,
+  chapterId: string,
+  saved: SavedAttempt[],
+): Promise<number> {
+  if (saved.length === 0) return 0;
+
+  const { data: questions } = await db
+    .from('questions')
+    .select('id, idx, exercises!inner ( idx, chapter_id )')
+    .eq('exercises.chapter_id', chapterId);
+
+  const idByPosition = new Map<string, string>();
+  for (const row of questions ?? []) {
+    const q = row as unknown as { id: string; idx: number; exercises: { idx: number } };
+    idByPosition.set(`${q.exercises.idx}:${q.idx}`, q.id);
+  }
+
+  const rows: Record<string, unknown>[] = [];
+  for (const a of saved) {
+    const id = idByPosition.get(`${a.exerciseIdx}:${a.questionIdx}`);
+    // A question that no longer exists at that position has nowhere to go.
+    if (id) rows.push({ ...a.row, question_id: id, chapter_id: chapterId });
+  }
+
+  if (rows.length === 0) return 0;
+
+  const { error } = await db.from('attempts').insert(rows);
+  if (error) throw new Error(`Could not restore your answers: ${error.message}`);
+  return rows.length;
+}
+
 /** Re-extract a book's pages from the PDF still held in storage. */
 async function recacheFromStorage(db: Db, bookId: string): Promise<ExtractedBook> {
   const { data: book } = await db

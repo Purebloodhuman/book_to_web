@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
 import { ChapterReader } from '@/components/ChapterReader';
+import { ReconvertButton } from '@/components/ReconvertButton';
 import { getBook, getChapter } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export default async function ChapterPage({
   const [book, data] = await Promise.all([getBook(bookId), getChapter(chapterId)]);
   if (!book || !data) notFound();
 
-  const { chapter, sections, prev, next } = data;
+  const { chapter, sections, prev, next, isOwner } = data;
   const vocabCount = sections.reduce((sum, s) => sum + s.vocab.length, 0);
 
   return (
@@ -43,9 +44,14 @@ export default async function ChapterPage({
           {vocabCount > 0 && (
             <p className="mt-3 text-sm text-faint">{vocabCount} words to learn</p>
           )}
+          {isOwner && (
+            <div className="mt-4">
+              <ReconvertButton chapterId={chapterId} />
+            </div>
+          )}
         </header>
 
-        <ChapterReader sections={sections} />
+        <ChapterReader sections={sections} canEdit={isOwner} />
 
         <div className="mt-14 border-t border-rule pt-6">
           <Link

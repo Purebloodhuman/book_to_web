@@ -169,6 +169,13 @@ function renderInlines(
           <em key={`e-${i}`}>{renderInlines(node.children, vocab, active, onActivate)}</em>,
         );
         break;
+      case 'underline':
+        out.push(
+          <u key={`u-${i}`} className="underline decoration-from-font underline-offset-2">
+            {renderInlines(node.children, vocab, active, onActivate)}
+          </u>,
+        );
+        break;
     }
   }
 

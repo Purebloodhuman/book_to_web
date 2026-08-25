@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { SectionBody } from './SectionBody';
+import { EditableField } from './Editable';
 import type { SectionRow, VocabRow } from '@/lib/data';
 
 /**
@@ -9,7 +10,13 @@ import type { SectionRow, VocabRow } from '@/lib/data';
  * the words it glosses listed alongside, mirroring the printed page. Selecting
  * a word in either column highlights it in the other.
  */
-export function ChapterReader({ sections }: { sections: SectionRow[] }) {
+export function ChapterReader({
+  sections,
+  canEdit = false,
+}: {
+  sections: SectionRow[];
+  canEdit?: boolean;
+}) {
   const [active, setActive] = useState<string | null>(null);
   const listRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
@@ -50,11 +57,22 @@ export function ChapterReader({ sections }: { sections: SectionRow[] }) {
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
             <div>
-              <SectionBody
-                body={section.body}
-                vocab={section.vocab}
-                activeMarker={active}
-                onGlossActivate={activateFromProse}
+              <EditableField
+                type="section"
+                id={section.id}
+                field="body"
+                value={section.body}
+                multiline
+                canEdit={canEdit}
+                label="this section's text"
+                display={
+                  <SectionBody
+                    body={section.body}
+                    vocab={section.vocab}
+                    activeMarker={active}
+                    onGlossActivate={activateFromProse}
+                  />
+                }
               />
 
               {section.note && (
@@ -71,6 +89,7 @@ export function ChapterReader({ sections }: { sections: SectionRow[] }) {
 
             <VocabList
               items={section.vocab}
+              canEdit={canEdit}
               active={active}
               onActivate={activateFromList}
               register={(marker, el) => {
@@ -86,11 +105,13 @@ export function ChapterReader({ sections }: { sections: SectionRow[] }) {
 
 function VocabList({
   items,
+  canEdit,
   active,
   onActivate,
   register,
 }: {
   items: VocabRow[];
+  canEdit: boolean;
   active: string | null;
   onActivate: (marker: string) => void;
   register: (marker: string, el: HTMLLIElement | null) => void;
@@ -113,10 +134,11 @@ function VocabList({
                 isActive ? 'bg-gloss-soft' : 'hover:bg-sunken'
               }`}
             >
-              <button
-                type="button"
+              <div
+                role={canEdit ? undefined : 'button'}
+                tabIndex={canEdit ? undefined : 0}
                 className="w-full text-left"
-                onClick={() => item.marker && onActivate(item.marker)}
+                onClick={() => !canEdit && item.marker && onActivate(item.marker)}
               >
                 <span className="flex gap-1.5">
                   {item.marker && (
@@ -126,7 +148,14 @@ function VocabList({
                   )}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-ink">
-                      {item.term}
+                      <EditableField
+                        type="vocab"
+                        id={item.id}
+                        field="term"
+                        value={item.term}
+                        canEdit={canEdit}
+                        label="this word"
+                      />
                       {item.part_of_speech && (
                         <span className="ml-1.5 font-normal text-faint italic">
                           {item.part_of_speech}
@@ -134,11 +163,19 @@ function VocabList({
                       )}
                     </span>
                     <span className="block text-[0.8rem] leading-snug text-muted">
-                      {item.definition}
+                      <EditableField
+                        type="vocab"
+                        id={item.id}
+                        field="definition"
+                        value={item.definition}
+                        multiline
+                        canEdit={canEdit}
+                        label="this definition"
+                      />
                     </span>
                   </span>
                 </span>
-              </button>
+              </div>
             </li>
           );
         })}

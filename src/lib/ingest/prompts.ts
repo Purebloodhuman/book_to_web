@@ -166,6 +166,9 @@ Each numbered exercise becomes one entry:
 
 For each question:
 - "prompt": the item's text, verbatim. Write a gap as four underscores (____).
+  Where the page underlines words the learner must act on, wrap exactly those
+  words in <u>...</u>; the reader renders it as an underline. Use no other
+  HTML anywhere — everything else is Markdown.
 - "choices": the options for a multiple-choice item, else null.
 - "answerKey": every acceptable answer, canonical first, taken from the printed
   answer key above. Give the full answer the learner should produce: for a
