@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local ingest output and source books
+/.ingest*
+/source_pdfs
+!.env.example

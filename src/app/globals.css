@@ -1,26 +1,177 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------- palette
+   A paper-and-ink reading surface: warm neutrals, one accent for interactive
+   affordances, and a distinct colour for glossed vocabulary so annotated words
+   are legible as a class of their own without shouting. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --paper: #fbfaf7;
+  --surface: #ffffff;
+  --surface-sunken: #f3f1ec;
+  --ink: #1b1a17;
+  --ink-muted: #6b6862;
+  --ink-faint: #9b978f;
+  --rule: #e4e0d8;
+  --rule-strong: #cfc9bd;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --accent: #7a5c1e;
+  --accent-soft: #f6efdd;
+  --gloss: #8a5a2b;
+  --gloss-soft: #f8efe6;
+
+  --ok: #2f6b4f;
+  --ok-soft: #e8f3ec;
+  --warn: #8a6412;
+  --warn-soft: #fbf1da;
+  --bad: #96412f;
+  --bad-soft: #fbeae6;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #16151a;
+    --surface: #1d1c22;
+    --surface-sunken: #121116;
+    --ink: #eae7e0;
+    --ink-muted: #a29d95;
+    --ink-faint: #726d66;
+    --rule: #2e2c34;
+    --rule-strong: #423f49;
+
+    --accent: #d8b566;
+    --accent-soft: #2a2418;
+    --gloss: #e0a878;
+    --gloss-soft: #2b2018;
+
+    --ok: #7cc79c;
+    --ok-soft: #16261d;
+    --warn: #d9b76a;
+    --warn-soft: #27210f;
+    --bad: #e79684;
+    --bad-soft: #2b1815;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-gloss: var(--gloss);
+  --color-gloss-soft: var(--gloss-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+
+  --font-sans: var(--font-sans-stack);
+  --font-serif: var(--font-serif-stack);
+}
+
+html {
+  --font-sans-stack: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-serif-stack: var(--font-source-serif), ui-serif, Georgia,
+    "Times New Roman", serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans-stack);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------------------------------------ reading prose
+   Scoped rather than global so exercise and admin surfaces keep sane defaults. */
+.prose-reader {
+  font-family: var(--font-serif-stack);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.prose-reader p {
+  margin-block: 0.9em;
+}
+.prose-reader p:first-child {
+  margin-top: 0;
+}
+.prose-reader ul,
+.prose-reader ol {
+  margin-block: 0.9em;
+  padding-inline-start: 1.4em;
+}
+.prose-reader ul {
+  list-style: disc;
+}
+.prose-reader ol {
+  list-style: decimal;
+}
+.prose-reader li {
+  margin-block: 0.3em;
+}
+.prose-reader strong {
+  font-weight: 600;
+}
+.prose-reader em {
+  font-style: italic;
+}
+.prose-reader table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 1.2em;
+  font-size: 0.95em;
+}
+.prose-reader th,
+.prose-reader td {
+  border: 1px solid var(--rule);
+  padding: 0.5em 0.7em;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-reader th {
+  background: var(--surface-sunken);
+  font-weight: 600;
+}
+
+/* A glossed word in the prose, and its marker. */
+.gloss {
+  color: var(--gloss);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  border-radius: 2px;
+  scroll-margin-top: 6rem;
+}
+.gloss:hover,
+.gloss[data-active='true'] {
+  background: var(--gloss-soft);
+  outline: 2px solid var(--gloss-soft);
+}
+.gloss-marker {
+  font-family: var(--font-sans-stack);
+  font-size: 0.62em;
+  vertical-align: super;
+  line-height: 0;
+  margin-inline-start: 1px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
